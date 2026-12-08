@@ -1,0 +1,105 @@
+Create a web application using these requirements
+1. Základní popis
+Název procesu
+Vyřízení zákaznické objednávky v e-shopu 
+Cíl procesu
+Bezchybné vyskladnění, zkompletování, zabalení a předání objednaného zboží dopravci v co nejkratším čase 
+Popis 
+V momentě, kdy zákazník vytvoří objednávku, spustí se hlavní proces. Pracovník ve skladu objednávku vychystá a předá ji k přepravě. V závislosti na způsobu doručení předá objednávku přepravní firmě, kterou vybral zákazník při objednání, nebo ji předá k doručení na prodejnu. Pokud si zákazník objednávku nevyzvedne ve stanoveném termínu, bude vrácena zpět na sklad
+2. Katalog funkčních a nefunkčních požadavků
+2.1 Funkční požadavky
+
+ID	Požadavek	Vazba na TO-BE	Priorita
+REQ-F-01	Systém musí po přijetí objednávky automaticky ověřit povinné údaje zákazníka, při neplatných údajích objednávku zamítne a stornuje	Receive Task „Receive order“
+Service Task „Validate customer information“
+Exclusive Gateway „Information ok?“
+End Event „Cancel order“	M
+REQ-F-02	U objednávek bez dobírky musí systém automaticky spárovat příchozí platbu přes bankovní API	Exclusive Gateway „Payment on delivery?“
+Receive Task „Receive payment“
+Service Task „Verify payment via bank API“	M
+REQ-F-03	Nespárované nebo neuhrazené objednávky musí systém směrovat na zákaznickou podporu k vyzvání zákazníka a po uplynutí lhůty splatnosti je automaticky stornovat.	Exclusive Gateway „Payment OK?“
+Send Task „Contact the customer“
+Event-Based Gateway
+Intermediate Message Event „Payment received“
+Intermediate Timer Event „Wait for payment“
+End Event „Cancel order“	M
+REQ-F-04	Systém musí automaticky zařadit uvolněnou objednávku (uhrazenou nebo na dobírku) do kapacitního plánu skladu	Service Task „Schedule warehouse capacity“
+Data Object „Work plan“	M
+REQ-F-05	Po zabalení zásilky musí systém souběžně s lepením štítku ve skladu automaticky vygenerovat fakturu a přepravní štítek a odeslat fakturu zákazníkovi e-mailem.	Parallel Gateway (AND)
+Service Task „Generate invoice and label“
+Data Object „Invoice“
+Send Task „Send invoice“	M
+REQ-F-06	Systém musí skladníkovi umožnit potvrdit předání zabalené a oštítkované zásilky dopravci a změnit stav objednávky na „Předáno dopravci“.	User Task „Dispatch goods“
+Intermediate Timer Event „Courier transit“	M
+REQ-F-07	Systém musí obsluze výdejního místa umožnit naskenovat příjem zásilky na pobočku, což automaticky spustí odeslání SMS/e-mail notifikace zákazníkovi a časovač úložní lhůty.	User Task „Receive goods at pick-up point“
+Send Task „Send pick-up notification“
+Intermediate Timer Event „Wait initial storage period“	M
+REQ-F-08	Systém musí po uplynutí počáteční úložní lhůty odeslat zákazníkovi připomínku a umožnit mu samoobslužné online prodloužení úložní doby	Send Task „Send pick-up reminder“
+Event-Based Gateway
+Intermediate Message Event „Extension requested“
+Service Task „Extend storage period“
+Intermediate Timer Event „Wait extended period“ / „Wait remaining period“	S
+REQ-F-09	Při výdeji zásilky na pobočce musí systém u objednávek na dobírku vyžadovat zaznamenání úhrady a následně umožnit potvrdit předání zboží zákazníkovi	Exclusive Gateway „Picked up in time?“
+Exclusive Gateway „Payment on delivery?“
+User Task „Accept payment on delivery“
+User Task „Hand over order to customer“
+End Event „Order completed“	M
+REQ-F-10	U nevyzvednutých zásilek po expiraci lhůty musí systém založit vratku, informovat zákazníka o vrácení zboží a u předem uhrazených objednávek umožnit podpoře zpracovat refundaci	User Task „Return goods to the warehouse“
+Send Task „Inform customer“
+Exclusive Gateway „Order was paid?“
+User Task „Process refund“
+End Event „Goods returned to warehouse“ / „Money refunded, goods returned to warehouse“	M
+
+2.2 Nefunkční požadavky
+REQ-NF-01 automatická validace údajů i generování faktury se štítkem proběhne do 2 sekund a systém odbaví minimálně 200 objednávek za hodinu; REQ-NF-02 přístup je řízen podle rolí  – skladník vidí jen expediční úkoly, obsluha pobočky jen zásilky své pobočky a podpora výjimky a refundace; REQ-NF-03 komunikace s bankovním API a SMS/e-mail bránou probíhá výhradně přes HTTPS s API tokeny; REQ-NF-04 automatické kroky IS běží v režimu 24/7; REQ-NF-05 při výpadku bankovního API nebo tiskárny štítků systém zařadí požadavky do fronty a zpřístupní záložní manuální režim; REQ-NF-06  formulář pro online prodloužení úložní lhůty lze vyplnit na mobilu bez registrace a bez návodu; REQ-NF-07 rozhraní pro sklad a výdejní místa je plně ovladatelné čtečkou čárových kódů bez ručního přepisování čísel zásilek.
+3. Use Case
+3.1. UC01: Zpracování refundace vrácené zásilky
+•	Aktér: Customer support
+•	Vstupní podmínka: nevyzvednutá zásilka je ve stavu „Returned to warehouse“, objednávka byla uhrazena předem a úkol Process refund je přiřazen zákaznické podpoře
+•	Hlavní scénář: 1. Pracovník podpory otevře úkol Process refund ze seznamu úkolů. 2. Systém zobrazí detail objednávky, potvrzení o přijetí vratky na sklad a platební údaje zákazníka. 3. Pracovník podpory potvrdí vrácení platby na účet zákazníka a doplní poznámku. 4. Systém uloží rozhodnutí s časem, odešle zákazníkovi potvrzení o vratce a změní stav objednávky na „Refunded“ 
+•	Alternativy: 2a Objednávka nebyla uhrazena předem (dobírka) – refundace se nespouští, proces končí ve stavu „Returned to warehouse“. 3a Poškozené nebo nekompletní vrácené zboží – pracovník podpory pozastaví výplatu, uvede povinné odůvodnění a kontaktuje zákazníka.
+•	Akceptační kritérium: po potvrzení refundace je stav objednávky „Refunded“, v systému je uložen čas a částka vratky a zákazník má potvrzovací e-mail do 1 minuty.
+3.2. UC02: Automatické zpracování objednávky, platby a dokladů
+•	Aktér: E-shop system
+•	Vstupní podmínka: zákazník odeslal novou objednávku v e-shopu a objednávka je ve stavu „New“
+•	Hlavní scénář: 1. Systém automaticky zvaliduje kontaktní údaje a adresu/PSČ zákazníka a přepne stav na „Validated“. 2. Systém spáruje příchozí platbu přes bankovní API a změní stav na Paid. 3. Systém zařadí objednávku do kapacitního plánu skladu 4. Po zabalení zásilky ve skladu systém automaticky vygeneruje fakturu a přepravní štítek, odešle fakturu zákazníkovi e-mailem a zaznamená časy změn stavu
+•	Alternativy: 1a Neplatné údaje zákazníka – systém objednávku ihned ukončí ve stavu „Cancelled“ 2a Platba na dobírku – krok párování platby se přeskočí a objednávka přechází rovnou do plánování skladu. 2b Nespárovaná platba – systém vyzve zákazníka přes podporu; pokud platba nedorazí ani ve stanovené lhůtě, objednávku stornuje.
+•	Akceptační kritérium: validace údajů i vygenerování faktury se štítkem proběhne do 2 sekund a validní uhrazená objednávka je automaticky zařazena do Work plan bez zásahu člověka 
+3.3. UC03: Expedice zásilky ze skladu
+•	Aktér: Warehouse operator
+•	Vstupní podmínka: objednávka je ve stavu „Packed“, má vygenerovanou fakturu v IS a nalepený přepravní štítek na balíku
+•	Hlavní scénář: 1. Skladník na expedičním stanovišti naskenuje čárový kód přepravního štítku zásilky. 2. Systém ověří spárování štítku s vystavenou fakturou z paralelní větve a zobrazí cílového dopravce. 3. Skladník předá zásilku dopravci a v systému potvrdí úkol Dispatch goods. 4. Systém uloží čas předání a změní stav objednávky na “Dispatched” a stav zásilky na „In transit“
+•	Alternativy: 2a Chybějící nebo nespárovaný štítek či faktura – systém expedici zablokuje a zobrazí upozornění. 2b Poškozený štítek – skladník vyvolá opakovaný tisk štítku, přelepí zásilku a znovu ji naskenuje.
+•	Akceptační kritérium: po potvrzení Dispatch goods je stav objednávky “Dispatched” a systém neumožní expedovat balík bez spárované faktury a štítku.
+
+ 3.4. UC04: 
+•	Aktér: Pick-up point staff
+•	Vstupní podmínka: zásilka je ve stavu In transit a dopravce ji doručil na výdejní místo
+•	Hlavní scénář: 1. Obsluha výdejního místa naskenuje čárový kód přijaté zásilky. 2. Systém změní stav zásilky i objednávky na Ready for pick-up, odešle zákazníkovi SMS/e-mail výzvu k vyzvednutí a spustí časovač úložní lhůty. 3. Po příchodu zákazníka ve lhůtě obsluha ověří kód pro vyzvednutí, vybere případnou dobírku a potvrdí předání zboží. 4. Systém uloží čas výdeje a změní stav zásilky na “Picked up” a stav objednávky na “Completed”
+•	Alternativy: 2a Nevyzvednutí v počáteční lhůtě – systém odešle připomínku; zákazník si může online prodloužit úložní lhůtu. 3a Zákazník zásilku nevyzvedne ani po uplynutí lhůty – obsluha odešle zásilku zpět na sklad, stav “Returned to warehouse”. 3b Objednávka již byla uhrazena předem – krok výběru dobírky se přeskočí
+•	Akceptační kritérium: po naskenování příjmu zásilky zákazník obdrží SMS/e-mail do 1 minuty a u dobírkové zásilky systém zablokuje dokončení Hand over order to customer bez potvrzení úhrady
+
+
+4. Datové entity
+Entita Order 
+•	Stavy: New → Validated → Pending payment / Paid → Scheduled → Packed → Dispatched → Ready for pick-up → Completed (alternativně Cancelled nebo Returned to warehouse → Refunded)
+•	Hlavní atributy: číslo objednávky, zákazník, objednané položky, celková částka, způsob platby, stav úhrady, stav objednávky, časy změn stavu
+Entita Customer
+•	Hlavní atributy: ID zákazníka, jméno a příjmení, e-mail, telefon, ulice a číslo popisné, město, PSČ, výsledek validace údajů
+Entita OrderItem
+•	Hlavní atributy: ID položky, číslo objednávky, kód zboží, název produktu, množství, jednotková cena
+Entita Payment
+•	Stavy: Pending → Matched / Unmatched → Expired (u dobírky: Pending → Collected).
+•	Hlavní atributy: ID platby, číslo objednávky, variabilní symbol, částka, stav platby, ID bankovní transakce, čas ověření platby
+Entita WorkPlan
+•	Stavy: Scheduled → In progress → Completed
+•	Hlavní atributy: ID plánu, číslo objednávky, kód vychystávací vlny, plánovaná směna, skladová zóna, priorita, čas vytvoření plánu
+Entita Invoice
+•	Stavy: Generated → Sent
+•	Hlavní atributy: číslo faktury, číslo objednávky, datum vystavení, datum splatnosti, celková částka s DPH, příloha dokladu, čas odeslání
+Entita Shipment
+•	Stavy: Label generated → In transit → Ready for pick-up → Extended storage → Picked up (alternativně Expired → Returned to warehouse)
+•	Hlavní atributy: trasovací číslo zásilky, číslo objednávky, výdejní místo, PIN pro vyzvednutí, datum příjmu na pobočku, konec úložní lhůty, příznak prodloužení, časy změn stavu
+Entita ReturnRefund
+•	Stavy: Created → Returned to warehouse → Pending refund → Refunded (u dobírky končí stavem Returned to warehouse)
+•	Hlavní atributy: ID vratky, číslo objednávky, trasovací číslo zásilky, důvod vrácení, požadavek na refundaci, částka k vrácení, schvalovatel, rozhodnutí, odůvodnění, časy změn stavu.

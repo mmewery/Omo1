@@ -1,0 +1,84 @@
+# 2. Aplikace
+
+Název aplikace: Fulfill — Správa objednávek e-shopu
+
+Aplikace představuje prototyp informačního systému pro podporu procesu vyřízení zákaznických objednávek ve skladu, na výdejním místě a zákaznické podpory. Umožňuje přehled objednávek a jejich stavů, základní historii změn, změnu roli pracovníka, expedici zabalené zásilky dopravci, výdej zásilky zákazníkovi a zpracování refundace vrácené zásilky.
+
+Uživatel může přepínat mezi rolí Sklad, Pobočka a Podpora. Rozhraní je vytvořeno jako responzivní webová aplikace v českém jazyce a obsahuje pracovní listy pro jednotlivé use case.
+
+Hlavní části aplikace zahrnují přehled objednávek a posledních aktivit, seznam objednávek s detailem vybraného záznamu a přepnutí pracovní role. Aplikace také nabízí skener nebo ruční zadání trasovacího čísla při expedici, zadání PINu, kontrolu dobírky a potvrzení předání zásilky na pobočce. Další součástí je kontrola vrácené zásilky, zadání poznámky a potvrzení refundace zákaznickou podporou, stejně jako vizualizace stavů objednávky a její historie změn.
+
+# 3. Kroky TO-BE procesu
+
+1. Zákazník vytvoří objednávku a systém ji přijme do stavu „New“.
+2. Systém automaticky ověří povinné údaje zákazníka.
+3. U platby kartou nebo převodem systém spáruje platbu přes bankovní rozhraní; u platby na dobírku tento krok přeskočí.
+4. Po úspěšné validaci a platbě systém zařadí objednávku do kapacitního plánu skladu.
+5. Skladník vychystá a zabalí zásilku.
+6. Systém paralelně vygeneruje fakturu a přepravní štítek a odešle fakturu zákazníkovi.
+7. Skladník naskenuje štítek, ověří párování faktury a štítku a potvrdí předání dopravci.
+8. Systém nastaví stav objednávky „Dispatched“ a stav zásilky „In transit“.
+9. Obsluha výdejního místa přijme zásilku a naskenuje její kód.
+10. Systém nastaví stav „Ready for pick-up“, odešle zákazníkovi výzvu a spustí úložní lhůtu.
+11. Při výdeji obsluha ověřuje PIN. U předem zaplacené objednávky se dobírka přeskočí.
+12. U dobírkové objednávky obsluha zaznamená úhradu, poté předá zboží a systém nastaví stav „Completed“.
+13. Pokud zákazník zásilku nevyzvedne, systém odešle upozornění nebo připomínku a umožní prodloužení lhůty.
+14. Po nevyzvednutí a expiraci lhůty je zásilka vrácena na sklad.
+15. Zákaznická podpora u předem uhrazené vrácené objednávky zpracuje refundaci. U dobírky refundace probíhá ve stavu „Returned to warehouse“ bez výplaty.
+
+Happy-path testovací scénář:
+
+Vyberte roli „Sklad“.
+Otevřete objednávku č. 10248 ve stavu „Zabaleno“.
+Zvolte tlačítko „Předat dopravci“ nebo položku menu „Expedice“.
+Do pole trasovacího čísla zadejte libovolný text delší než tři znaky.
+Stiskněte „Ověřit“.
+Ověřte, že se zobrazí potvrzení o spárování štítku a faktury.
+Stiskněte „Potvrdit předání dopravci“.
+Ověřte změnu stavu objednávky na „Předáno dopravci“.
+Přepněte role na „Pobočka“ a otevřete objednávku č. 10247.
+Zvolte „Předat zákazníkovi“.
+Zadejte čtyřmístný PIN a potvrďte úhradu dobírky.
+Stiskněte „Potvrdit předání zboží“.
+Ověřte, že stav objednávky se změnil na „Dokončeno“.
+
+Výjimkový testovací scénář – refundace:
+
+Přepněte roli na „Podpora“.
+Vyberte objednávku č. 10245 ve stavu „Vráceno na sklad“.
+Zvolte „Zpracovat refundaci“.
+Nevyplňujte poznámku a ověřte, že tlačítko „Potvrdit refundaci“ je zablokované.
+Vyplňte povinnou poznámku.
+Aktivujte volbu „Poškozené nebo nekompletní zboží – pozastavit výplatu“.
+Ověřte, že refundaci nelze potvrdit a zobrazí se upozornění o pozastavení.
+Vypněte pozastavení, potvrďte refundaci a ověřte stav objednávky „Refundováno“.
+
+Další výjimka:
+
+U objednávky č. 10247 na pobočce ponechte dobírkovou úhradu nepotvrzenou.
+Ověřte, že tlačítko „Potvrdit předání zboží“ je zablokované.
+Potvrďte úhradu.
+Tlačítko se aktivuje a předání lze dokončit.
+
+# 4. Nástroje
+
+Použité nástroje:
+- GitHub Copilot – generování, úprava a ladění zdrojového kódu.
+- Visual Studio Code – vytváření, úprava a kontrola souborů projektu.
+- React a JavaScript – implementace uživatelského rozhraní a interakcí.
+- Vite – vývojový server a produkční sestavení aplikace.
+- npm – instalace a správa JavaScriptových balíků.
+- Lucide React – sada ikon uživatelského rozhraní.
+- CSS – vlastní responzivní vzhled a rozložení aplikace.
+- PowerShell – instalace závislostí, sestavení aplikace a spuštění lokálního serveru.
+
+Hlavní prompty použité při tvorbě:
+- „Read instructions.txt and create a web application using these instructions.“
+- „Create a complete modern React + Vite web application for an e-commerce order fulfillment operations dashboard.“
+- „Use Czech language and include role switching, order list and detail views, shipment dispatch, pick-up and refund workflows.“
+- „Delete a not working settings button in the left bottom corner and a not working search button and bell button.“
+- „Remove all the not-functional buttons.“
+- „Create a new .txt file with the following information about this application: # 2. Aplikace, # 3. Kroky TO-BE procesu, # 4. Nástroje.“
+
+Poznámka:
+Aplikace je interaktivní funkční prototyp. Některá reálná propojení, například bankovní API, SMS/e-mailové brány, tiskárna štítků nebo databáze, jsou v prototypu nahrazena uživatelskými prvky a simulovanými stavovými změnami.
